@@ -1,10 +1,32 @@
 # Night passage light
 
+![Shelly](https://img.shields.io/badge/Shelly-1PM%20Mini%20Gen4-4A90D9)
+![Language](https://img.shields.io/badge/Shelly%20Script-mJS-yellow)
+![Trigger](https://img.shields.io/badge/trigger-UniFi%20Protect%20webhook-lightblue)
+![License](https://img.shields.io/badge/license-MIT-lightgrey)
+
 A short Shelly script for a **Shelly 1PM Mini Gen4** (also usable on other Gen3/Gen4 devices with `Switch` + `Script`).
 
 When a UniFi Protect camera webhook starts the script, it waits a few seconds, then turns the relay on for a limited time — **only at night**. The off command is left to the Shelly itself (`toggle_after`), so a reboot or a script stop cannot leave the light on forever. If the light is already on by hand, the script leaves it alone.
 
 This is the version written for a night passage light on a 1PM Mini Gen4 at a second home in Toulouse, started by a UniFi Protect webhook. It started from my draft; it was then reviewed and hardened with Grok Bots (offline sun table, `toggle_after`, manual-on guard). An earlier draft called an online sunrise API and mis-handled the second half of the night — do not use that approach.
+
+## At a glance
+
+```text
+ camera event ──► webhook ──► Script.Start
+                                  │
+                      night? (sunset-30 min .. sunrise+30 min)
+                       │ no                     │ yes
+                       ▼                        ▼
+                  script stops          wait ATTENTE_S (20 s)
+                                                │
+                                   already on by hand? ── yes ──► leave it
+                                                │ no
+                                   Switch.Set on, toggle_after DUREE_S
+                                                │
+                                   Shelly turns the relay off by itself
+```
 
 ## Behaviour
 
@@ -62,3 +84,16 @@ node tools/sun.js LATITUDE LONGITUDE YYYY-MM-DD
 ```
 
 These Node helpers are **not** installed on the Shelly.
+
+## Troubleshooting
+
+| Symptom | Likely cause |
+| --- | --- |
+| Nothing happens at night | "Run on startup" is on and the script is already running, or the webhook URL has the wrong script id |
+| Light comes on by day | The device clock is not synchronised and `SI_HEURE_INCONNUE` is `true` |
+| Light stays on after a manual switch-on | Expected: with `RESPECTER_MANUEL` the script does not touch a relay that was turned on by hand |
+| Wrong night window | The sun table is for another site: regenerate it with `tools/gen_table.js` |
+
+## License
+
+[MIT](../LICENSE), dmf-lab-0208.
