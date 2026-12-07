@@ -1,5 +1,10 @@
 # Garden irrigation
 
+![Shelly](https://img.shields.io/badge/Shelly-Gen3%20%2F%20Gen4-4A90D9)
+![Language](https://img.shields.io/badge/Shelly%20Script-mJS-yellow)
+![Version](https://img.shields.io/badge/version-5.1-blue)
+![License](https://img.shields.io/badge/license-MIT-lightgrey)
+
 A Shelly script that waters a garden from a single relay, once a day, according to the weather.
 
 Each morning it asks [Open-Meteo](https://open-meteo.com/) for FAO ET0, daily rain and maximum temperature, then computes a duration. Heavy rain or a very low need skips the day. Otherwise the valve opens in one or two cycles, with a pause in between so the soil can take the water. A heatwave slightly lengthens the run; a seasonal crop coefficient shortens it in autumn and winter.
@@ -7,6 +12,22 @@ Each morning it asks [Open-Meteo](https://open-meteo.com/) for FAO ET0, daily ra
 The logic is a small state machine with a single 1 s timer, persistent KVS records, and a safe boot: the relay is turned off, and an interrupted cycle is not resumed blindly.
 
 This is a real script from my devices (v5.1). Site coordinates, place names and KVS key names have been replaced by placeholders — **you must set them before use**.
+
+## At a glance
+
+```text
+ boot ──► relay OFF ──► idle (1 s tick)
+                           │  morning window, today not handled yet
+                           ▼
+                 fetch Open-Meteo (ET0, rain, Tmax, sunrise)
+                           │
+              ┌────────────┴────────────┐
+        heavy rain / low need      compute minutes
+              │                         │
+            skip                wait sunrise + N h
+                                        │
+                      cycle 1 ─► infiltration pause ─► cycle 2 ─► off
+```
 
 ## Behaviour
 
@@ -54,3 +75,14 @@ Tune the agronomic numbers for your soil and plants. The values above are the on
 5. Keep the KVS keys unique if another script already uses the same device.
 
 There is no webhook and no token in this script.
+
+## Check it works
+
+- Right after start, the log shows the boot state and the relay is **off**.
+- Inside the morning window the log shows a fetch, then a computed duration (`totalMin`) or a `skip`.
+- Write the `garden_force` KVS key with the value `{"date":"YYYY-MM-DD"}` (today's date) to request a run on demand, for a bench test with the valve disconnected. The script clears the key once it has used it.
+- `error_meteo` in the KVS status means the forecast could not be fetched. The script retries and, if it still fails, does not water.
+
+## License
+
+[MIT](../LICENSE), dmf-lab-0208. Test with the valve disconnected before leaving it unattended.
